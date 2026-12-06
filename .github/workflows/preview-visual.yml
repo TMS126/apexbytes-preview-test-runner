@@ -9,7 +9,7 @@ permissions:
 jobs:
   responsive:
     name: Responsive browser checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out public preview revision
@@ -33,9 +33,8 @@ jobs:
           mkdir -p /tmp/preview-browser
           cd /tmp/preview-browser
           npm install --no-save playwright@1.57.0 2>&1 | tee /tmp/playwright-install.log || { tail -n 12 /tmp/playwright-install.log | while read -r line; do echo "::error::$line"; done; exit 1; }
-      - name: Install Chromium
-        run: |
-          /tmp/preview-browser/node_modules/.bin/playwright install --with-deps chromium 2>&1 | tee /tmp/chromium-install.log || { tail -n 12 /tmp/chromium-install.log | while read -r line; do echo "::error::$line"; done; exit 1; }
+      - name: Check the runner browser
+        run: google-chrome --version
       - name: Start local preview
         run: |
           pnpm dev > /tmp/preview-server.log 2>&1 &
@@ -51,7 +50,7 @@ jobs:
           cat > /tmp/preview-browser/check.cjs <<'SCRIPT'
           const { chromium } = require("playwright");
           (async () => {
-            const browser = await chromium.launch({headless: true});
+            const browser = await chromium.launch({headless: true, channel: "chrome"});
             let failures = [];
             for (const [name, width, height] of [["desktop",1440,900],["mobile",375,812],["small-mobile",320,700]]) {
               const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:1});
@@ -66,7 +65,7 @@ jobs:
                   const photo = [...hero.querySelectorAll(".abh-home-hero__photo-stack")].find(el=>getComputedStyle(el).display!=="none");
                   return {overflow:document.documentElement.scrollWidth > innerWidth, heading:title?.innerText, lines:lines.map(rect), photo:photo ? rect(photo) : null, links:[...hero.querySelectorAll("a")].map(a=>a.textContent.trim()).filter(Boolean)};
                 });
-                console.log(name,JSON.stringify(stats));
+                console.log("::notice::" + name + " " + JSON.stringify(stats));
                 if (stats.overflow) failures.push(`${name}: horizontal overflow`);
                 if (stats.lines.length !== 2 || stats.lines[0].y >= stats.lines[1].y) failures.push(`${name}: slogan not in two lines`);
                 if (!stats.links.includes("Quote") || !stats.links.includes("Services")) failures.push(`${name}: missing calls to action`);
