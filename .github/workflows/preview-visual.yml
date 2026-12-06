@@ -28,10 +28,14 @@ jobs:
           node-version: 22.13.0
       - name: Install website dependencies
         run: pnpm install --frozen-lockfile
-      - name: Install browser test tools
+      - name: Install Playwright
         run: |
-          npm install --prefix /tmp/preview-browser --no-save playwright@1.57.0
-          /tmp/preview-browser/node_modules/.bin/playwright install --with-deps chromium
+          mkdir -p /tmp/preview-browser
+          cd /tmp/preview-browser
+          npm install --no-save playwright@1.57.0 2>&1 | tee /tmp/playwright-install.log || { tail -n 12 /tmp/playwright-install.log | while read -r line; do echo "::error::$line"; done; exit 1; }
+      - name: Install Chromium
+        run: |
+          /tmp/preview-browser/node_modules/.bin/playwright install chromium 2>&1 | tee /tmp/chromium-install.log || { tail -n 12 /tmp/chromium-install.log | while read -r line; do echo "::error::$line"; done; exit 1; }
       - name: Start local preview
         run: |
           pnpm dev > /tmp/preview-server.log 2>&1 &
@@ -71,7 +75,7 @@ jobs:
               finally { await page.close(); }
             }
             await browser.close();
-            if (failures.length) { console.error(failures.join("\n")); process.exitCode=1; }
+            if (failures.length) { failures.forEach(f => console.error("::error::" + f)); process.exitCode=1; }
           })().catch(error => { console.error(error); process.exitCode=1; });
           SCRIPT
           node /tmp/preview-browser/check.cjs
