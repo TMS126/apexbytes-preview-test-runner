@@ -35,7 +35,7 @@ jobs:
           npm install --no-save playwright@1.57.0 2>&1 | tee /tmp/playwright-install.log || { tail -n 12 /tmp/playwright-install.log | while read -r line; do echo "::error::$line"; done; exit 1; }
       - name: Install Chromium
         run: |
-          /tmp/preview-browser/node_modules/.bin/playwright install chromium 2>&1 | tee /tmp/chromium-install.log || { tail -n 12 /tmp/chromium-install.log | while read -r line; do echo "::error::$line"; done; exit 1; }
+          /tmp/preview-browser/node_modules/.bin/playwright install --with-deps chromium 2>&1 | tee /tmp/chromium-install.log || { tail -n 12 /tmp/chromium-install.log | while read -r line; do echo "::error::$line"; done; exit 1; }
       - name: Start local preview
         run: |
           pnpm dev > /tmp/preview-server.log 2>&1 &
@@ -76,7 +76,7 @@ jobs:
             }
             await browser.close();
             if (failures.length) { failures.forEach(f => console.error("::error::" + f)); process.exitCode=1; }
-          })().catch(error => { console.error(error); process.exitCode=1; });
+          })().catch(error => { console.error("::error::" + String(error).replace(/\n/g, " ")); process.exitCode=1; });
           SCRIPT
           node /tmp/preview-browser/check.cjs
       - name: Save screenshots
